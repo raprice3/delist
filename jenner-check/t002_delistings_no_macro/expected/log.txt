@@ -1,0 +1,183 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* mock CRSP extracts so the script can run without a WRDS connection */
+5          libname crsp ".";
+NOTE: Library CRSP assigned path=..
+6          data crsp.msf;
+7              input permno date :date9. ret;
+8              format date date9.;
+9              datalines;
+24         ;
+25         run;
+NOTE: DATA CRSP.MSF
+
+NOTE: Processing inline DATALINES (14 lines)
+
+NOTE: The data set CRSP.MSF has 14 observations and 3 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+26         data crsp.mse;
+27             input permno date :date9. dlstcd dlpdt :date9. dlret;
+28             format date dlpdt date9.;
+29             datalines;
+35         ;
+36         run;
+NOTE: DATA CRSP.MSE
+
+NOTE: Processing inline DATALINES (5 lines)
+
+NOTE: The data set CRSP.MSE has 5 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+37         data crsp.dse;
+38             input permno date :date9. dlstcd dlpdt :date9. dlret;
+39             format date dlpdt date9.;
+40             datalines;
+53         ;
+54         run;
+NOTE: DATA CRSP.DSE
+
+NOTE: Processing inline DATALINES (12 lines)
+
+NOTE: The data set CRSP.DSE has 12 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+55
+56         ************************************************************;
+57         **** NEXT, WITHOUT THE MACRO (much of this code is contained in the macro;
+58
+59
+60
+61         * The dataset with monthly return data;
+62         proc sql;
+63             create table monthlyreturns as
+64         	select permno, date, ret
+65         	from crsp.msf
+66         	where year(date)=2003 and permno<12000; *an arbitrary restriction of the sample for illustration purposes;
+67
+68         * The monthly delisting dataset;
+69         data delist;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.MONTHLYRETURNS created.
+NOTE: PROC SQL statement used.
+70             set crsp.mse;
+71             where dlstcd > 199;
+72             keep permno date dlstcd dlpdt dlret;
+73         run;
+NOTE: DATA WORK.DELIST
+
+
+NOTE: There were 5 observations read from the data set CRSP.MSE.
+      WHERE dlstcd>199;
+NOTE: The data set WORK.DELIST has 5 observations and 5 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+74
+75         * Compute replacement values for missing delisting returns;
+76         * using daily delisting returns;
+77         proc sql;
+78             create table rvtemp as
+79         	select * from crsp.dse
+80         	where dlstcd > 199 and 1960 le year(DATE) le 2020
+81         	order by dlstcd;
+82                 * modify year range as needed;
+83
+84         proc univariate data=rvtemp noprint;
+NOTE: PROC SQL 
+
+NOTE: Table WORK.RVTEMP created.
+NOTE: PROC SQL statement used.
+85             var dlret;
+86             output out=rv mean=mean_dlret probt=mean_pvalue;
+87             * could use median=median_dlret probm=median_pvalue;
+88             * if you do not like mean delisting returns as the replacement value;
+89             by dlstcd;
+90         run;
+NOTE: PROC UNIVARIATE
+NOTE: Output dataset WORK.RV has 3 observations and 3 variables.
+91
+92         * require replacement values to be statistically significant;
+93         data rv;
+94             set rv;
+95             if mean_pvalue le 0.05 then rv = mean_dlret; * adjust p-value as desired;
+96             else rv = 0; * adjust as desired;
+97             keep dlstcd rv;
+98         run;
+NOTE: DATA WORK.RV
+
+
+NOTE: There were 3 observations read from the data set WORK.RV.
+NOTE: The data set WORK.RV has 3 observations and 2 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+99
+100        * Merge replacement values with delisting returns;
+101
+102        proc sql;
+103            create table delist as
+104        	select a.*, b.rv
+105        	from delist a left join rv b
+106        	on a.dlstcd = b.dlstcd;
+107
+108        proc sql;
+NOTE: PROC SQL 
+
+WARNING: This CREATE TABLE statement recursively references the target table. A consequence of this is a possible data integrity problem.
+NOTE: Table WORK.DELIST created.
+NOTE: PROC SQL statement used.
+109            create table monthlyreturns as
+110        	select a.*, b.dlret, b.dlstcd, b.rv, b.date as dldate, b.dlpdt
+111        	from monthlyreturns a left join delist b
+112        	on (a.permno = b.permno)
+113        	and (month(a.date)= month(b.date))
+114        	and (year(a.date) = year(b.date));
+115            quit;
+NOTE: PROC SQL 
+
+WARNING: This CREATE TABLE statement recursively references the target table. A consequence of this is a possible data integrity problem.
+NOTE: Table WORK.MONTHLYRETURNS created.
+NOTE: PROC SQL statement used.
+116
+117
+118        data monthlyreturns;
+119            set monthlyreturns;
+120            ret_orig = ret;
+121
+122            ** First, use replacement values where necessary;
+123            if not missing(dlstcd) and missing(dlret) then dlret=rv;
+124            * note, this will happen when the delisting occurs on the last day of the month;
+125            * and ret is not missing, but the delisting return is unknown;
+126
+127            else if not missing(dlstcd) and dlpdt le dldate and not missing(dlret) then dlret=(1+dlret)*(1+rv)-1;
+128            * If delisting return is a partial month return, it is identified;
+129            * by CRSP by the dlpdt being set to a date less than or equal to;
+130            * the delisting date;
+131            * Could use a single replacement value as in Shumway, like -0.35. (Sloan, 1996, used -1.0);
+132            * would only do single replacement value for a subset of delisting codes > 499;
+133
+134            ** Second, incorporate delistings into monthly return measure;
+135            if not missing(dlstcd) and missing(ret) then ret=dlret;
+136            else if not missing(dlstcd) and not missing(ret) then ret=(1+ret)*(1+dlret)-1;
+137        run;
+NOTE: DATA WORK.MONTHLYRETURNS
+
+
+NOTE: There were 14 observations read from the data set WORK.MONTHLYRETURNS.
+NOTE: The data set WORK.MONTHLYRETURNS has 14 observations and 9 variables.
+NOTE: DATA elapsed:
+  wall  0.00 seconds
+  cpu   0.00 seconds
+138
+139        proc print;
+140        run;
+NOTE: PROC PRINT data=WORK.MONTHLYRETURNS
+
+NOTE: PROC PRINT completed: 14 observations printed, 9 variables

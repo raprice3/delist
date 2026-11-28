@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_delistings_no_macro",
+  "source_file": "delistings.sas",
+  "source_blob_sha": "fba7308a1a8ef1cac1daf2471a1542d0de8869dd",
+  "source_commit": "1dcc2223228a8248a0d74ebc4a56fa5906ea1e2a",
+  "notes": "Runs the without-macro half of delistings.sas (PROC UNIVARIATE replacement values, merges, compounding) against the same small mock CRSP data. Only the data setup was added."
+}

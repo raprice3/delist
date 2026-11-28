@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_macro_dlret_rv",
+  "source_file": "delistings.sas",
+  "source_blob_sha": "fba7308a1a8ef1cac1daf2471a1542d0de8869dd",
+  "source_commit": "1dcc2223228a8248a0d74ebc4a56fa5906ea1e2a",
+  "notes": "Runs the %dlret_rv macro and the monthly merge from delistings.sas against a small mock CRSP msf/mse/dse (libname crsp, 14/5/12 rows). Only the data setup (libname + datalines) was added; the macro and calling code are unchanged."
+}
