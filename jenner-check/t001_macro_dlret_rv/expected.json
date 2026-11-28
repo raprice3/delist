@@ -1,0 +1,15 @@
+{
+  "_captured_at": "2026-11-28T04:14:19.354216Z",
+  "_captured_run_id": "r_910840aca177463dbc47c971ff096cad",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.DLRET has 5 observations and 7 variables.",
+    "NOTE: The data set WORK.DLRET has 5 observations and 7 variables.",
+    "NOTE: The data set WORK.MONTHLYRETURNS has 14 observations and 5 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ]
+}
